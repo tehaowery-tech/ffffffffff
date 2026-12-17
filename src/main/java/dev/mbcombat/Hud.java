@@ -1,6 +1,8 @@
 package dev.mbcombat;
 
+import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.title.Title;
@@ -21,6 +23,24 @@ public final class Hud {
 
     public void show(Player player, Direction sword, Direction shield) {
         Settings s = plugin.settings();
+
+        if (s.useFont) {
+            // один гліф зі шрифту ресурспака: стрілки вже намальовані навколо центру прицілу
+            int idx = switch (sword) {
+                case UP -> 0;
+                case DOWN -> 1;
+                case LEFT -> 2;
+                case RIGHT -> 3;
+            };
+            if (shield != null) idx += 4;
+            Component glyph = Component.text(String.valueOf((char) (0xE000 + idx)), NamedTextColor.WHITE)
+                    .font(Key.key(s.fontKey));
+            player.showTitle(Title.title(
+                    Component.empty(),
+                    glyph,
+                    Title.Times.times(Duration.ZERO, Duration.ofMillis(s.stayMs), Duration.ZERO)));
+            return;
+        }
 
         Component title = Component.empty();
         if (sword == Direction.UP) {

@@ -2,10 +2,14 @@ package dev.mbcombat;
 
 import org.bukkit.Location;
 import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
+
+import java.util.concurrent.ThreadLocalRandom;
 
 /** Дуга змаху мечем у бік стрілки: вертикальна або горизонтальна, з легким нахилом. */
 public final class SwingAnimator {
@@ -44,7 +48,14 @@ public final class SwingAnimator {
             axis = up; from = 1; to = -1; horizontal = false;
         }
 
-        final double halfRad = Math.toRadians(s.halfAngle);
+        // вертикальні удари вужчі, менші й зсунуті вбік, щоб не закривати екран
+        final double halfRad = Math.toRadians(horizontal ? s.halfAngle : s.vHalfAngle);
+        final double radius = horizontal ? s.radius : s.vRadius;
+        final int points = horizontal ? s.pointsPerTick : s.vPointsPerTick;
+        final double scale = horizontal ? s.spriteScale : s.vSpriteScale;
+        final double sideOffset = horizontal ? 0.0 : s.vSideOffset;
+
+        if (s.swingSound) playSwingSound(world, eye, dir, s.soundVolume);
 
         new BukkitRunnable() {
             int step = 0;
@@ -58,13 +69,16 @@ public final class SwingAnimator {
                 double t0 = (double) step / s.animTicks;
                 double t1 = (double) (step + 1) / s.animTicks;
 
-                for (int i = 0; i < s.pointsPerTick; i++) {
-                    double t = t0 + (t1 - t0) * (i + 0.5) / s.pointsPerTick;
-                    Location p = point(eye, forward, axis, up, right, horizontal, from, to, t, halfRad, s.radius);
-                    world.spawnParticle(Particle.SWEEP_ATTACK, p, 1, 0, 0, 0, 0);
+                for (int i = 0; i < points; i++) {
+                    double t = t0 + (t1 - t0) * (i + 0.5) / points;
+                    Location p = point(eye, forward, axis, up, right, horizontal, from, to, t,
+                            halfRad, radius, sideOffset);
+                    // при count = 0 перший офсет — це "розмір" спрайта (більше = менший)
+                    world.spawnParticle(Particle.SWEEP_ATTACK, p, 0, scale, 0, 0, 1.0);
                 }
                 if (s.sparks) {
-                    Location head = point(eye, forward, axis, up, right, horizontal, from, to, t1, halfRad, s.radius);
+                    Location head = point(eye, forward, axis, up, right, horizontal, from, to, t1,
+                            halfRad, radius, sideOffset);
                     world.spawnParticle(Particle.CRIT, head, 3, 0.06, 0.06, 0.06, 0.08);
                 }
 
@@ -73,9 +87,19 @@ public final class SwingAnimator {
         }.runTaskTimer(plugin, 0L, 1L);
     }
 
+    private static void playSwingSound(World world, Location at, Direction dir, float volume) {
+        ThreadLocalRandom rnd = ThreadLocalRandom.current();
+        float jitter = (float) (rnd.nextDouble() * 0.15 - 0.075);
+        switch (dir) {
+            case UP -> world.playSound(at, Sound.ENTITY_PLAYER_ATTACK_SWEEP, SoundCategory.PLAYERS, volume, 1.35f + jitter);
+            case DOWN -> world.playSound(at, Sound.ENTITY_PLAYER_ATTACK_STRONG, SoundCategory.PLAYERS, volume, 0.85f + jitter);
+            default -> world.playSound(at, Sound.ENTITY_PLAYER_ATTACK_SWEEP, SoundCategory.PLAYERS, volume, 1.0f + jitter);
+        }
+    }
+
     private static Location point(Location eye, Vector forward, Vector axis, Vector up, Vector right,
                                   boolean horizontal, double from, double to, double t,
-                                  double halfRad, double radius) {
+                                  double halfRad, double radius, double sideOffset) {
         double sweep = from + (to - from) * t;      // -1..1 уздовж дуги
         double theta = sweep * halfRad;
 
@@ -86,8 +110,8 @@ public final class SwingAnimator {
             // діагональний розріз: трохи нижче очей і з нахилом
             v.add(up.clone().multiply(-0.2 + 0.3 * sweep));
         } else {
-            // вертикальний змах з невеликим боковим зсувом
-            v.add(right.clone().multiply(0.25 * sweep));
+            // вертикальний змах збоку від прицілу, з невеликим нахилом
+            v.add(right.clone().multiply(sideOffset + 0.25 * sweep));
         }
         return eye.clone().add(v);
     }

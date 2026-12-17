@@ -4,6 +4,7 @@ import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
+import org.bukkit.SoundCategory;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -14,10 +15,12 @@ import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.player.PlayerAnimationEvent;
 import org.bukkit.event.player.PlayerAnimationType;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
 
+import java.util.HexFormat;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class CombatListener implements Listener {
@@ -27,6 +30,22 @@ public final class CombatListener implements Listener {
     public CombatListener(MbCombat plugin) {
         this.plugin = plugin;
         this.animator = new SwingAnimator(plugin);
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        Settings s = plugin.settings();
+        if (!s.useFont || !s.sendPack || s.packUrl.isEmpty()) return;
+        try {
+            byte[] hash = s.packSha1.isEmpty() ? null : HexFormat.of().parseHex(s.packSha1.trim());
+            if (hash != null) {
+                event.getPlayer().setResourcePack(s.packUrl, hash);
+            } else {
+                event.getPlayer().setResourcePack(s.packUrl);
+            }
+        } catch (IllegalArgumentException ex) {
+            plugin.getLogger().warning("hud.resource-pack.sha1 має бути hex-рядком з 40 символів");
+        }
     }
 
     @EventHandler
@@ -52,6 +71,20 @@ public final class CombatListener implements Listener {
 
         state.lastSwingTick = now;
         animator.play(player, state.direction());
+    }
+
+    /** Металевий дзвін при влучанні мечем. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onHit(EntityDamageByEntityEvent event) {
+        Settings s = plugin.settings();
+        if (!s.hitSound) return;
+        DamageCause cause = event.getCause();
+        if (cause != DamageCause.ENTITY_ATTACK && cause != DamageCause.ENTITY_SWEEP_ATTACK) return;
+        if (!(event.getDamager() instanceof Player attacker) || !plugin.isActive(attacker)) return;
+        if (!s.isWeapon(attacker.getInventory().getItemInMainHand().getType())) return;
+
+        event.getEntity().getWorld().playSound(event.getEntity().getLocation(),
+                Sound.ITEM_TRIDENT_HIT, SoundCategory.PLAYERS, s.soundVolume * 0.6f, 1.7f);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

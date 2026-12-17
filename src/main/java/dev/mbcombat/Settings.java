@@ -21,6 +21,11 @@ public final class Settings {
     public final int spreadSpaces;
     public final int glyphSpaces;
     public final boolean bold;
+    public final boolean useFont;
+    public final String fontKey;
+    public final boolean sendPack;
+    public final String packUrl;
+    public final String packSha1;
     public final TextColor swordColor;
     public final TextColor shieldColor;
     public final String glyphUp;
@@ -43,6 +48,17 @@ public final class Settings {
     public final double radius;
     public final double halfAngle;
     public final boolean sparks;
+    public final double spriteScale;
+    public final double vHalfAngle;
+    public final double vRadius;
+    public final double vSpriteScale;
+    public final int vPointsPerTick;
+    public final double vSideOffset;
+
+    // sounds
+    public final boolean swingSound;
+    public final boolean hitSound;
+    public final float soundVolume;
 
     private final List<String> weaponSuffixes;
 
@@ -58,6 +74,11 @@ public final class Settings {
         spreadSpaces = Math.max(0, c.getInt("hud.spread-spaces", 4));
         glyphSpaces = Math.max(0, c.getInt("hud.glyph-spaces", 2));
         bold = c.getBoolean("hud.bold", true);
+        useFont = c.getBoolean("hud.use-font", true);
+        fontKey = c.getString("hud.font-key", "mbcombat:hud");
+        sendPack = c.getBoolean("hud.resource-pack.send", false);
+        packUrl = c.getString("hud.resource-pack.url", "");
+        packSha1 = c.getString("hud.resource-pack.sha1", "");
         swordColor = color(c.getString("hud.sword-color", "#FFFFFF"), NamedTextColor.WHITE);
         shieldColor = color(c.getString("hud.shield-color", "#555555"), NamedTextColor.DARK_GRAY);
         glyphUp = c.getString("hud.glyph-up", "^");
@@ -78,6 +99,16 @@ public final class Settings {
         radius = c.getDouble("animation.radius", 2.2);
         halfAngle = c.getDouble("animation.half-angle-degrees", 65.0);
         sparks = c.getBoolean("animation.sparks", true);
+        spriteScale = c.getDouble("animation.sprite-scale", 0.0);
+        vHalfAngle = c.getDouble("animation.vertical.half-angle-degrees", 42.0);
+        vRadius = c.getDouble("animation.vertical.radius", 2.0);
+        vSpriteScale = c.getDouble("animation.vertical.sprite-scale", 0.9);
+        vPointsPerTick = Math.max(1, c.getInt("animation.vertical.points-per-tick", 2));
+        vSideOffset = c.getDouble("animation.vertical.side-offset", 0.55);
+
+        swingSound = c.getBoolean("sounds.swing", true);
+        hitSound = c.getBoolean("sounds.hit", true);
+        soundVolume = (float) Math.max(0.0, c.getDouble("sounds.volume", 0.8));
 
         List<String> suffixes = c.getStringList("weapon-suffixes");
         weaponSuffixes = suffixes.isEmpty() ? List.of("_SWORD") : suffixes;
